@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from data.API.database import Database
+from lib.models.catalog import prepare_catalog
 from lib.models.plan import build
 from src.storage import ROOT, Store
 
@@ -53,6 +54,24 @@ class Catalog(unittest.TestCase):
         self.assertEqual(self.file.read_text(), lines + "truncated\n")
         self.file.write_text(lines)
         self.assertEqual(Database(self.folder, SCHEMA).get("launchers.db", "a", "port"), "11434")
+
+    def test_cache_preserves_unlinked_imports_sharing_a_model(self):
+        store = Store()
+        path = self.folder / "model.gguf"
+        path.write_bytes(b"model")
+        with store.transaction(True):
+            for key in ("active", "other"):
+                store.save("launchers", {"id": key, "launch-cmd": f"llama-server -m {path}"})
+            store.save("servers", {"id": "s", "launcher-id": ["active"]})
+            plans = build(store, "s")
+        before = self.file.read_bytes()
+        sources = {plans[0].model: str(path)}
+        prepare_catalog(store, plans, sources, cache_only=True)
+        self.assertEqual(before, self.file.read_bytes())
+        self.assertEqual(store.lookup("models.active.size-bytes"), "5")
+        prepare_catalog(store, plans, sources, cache_only=False)
+        self.assertEqual(store.lookup("launchers.active.model-id"), "active")
+        self.assertEqual(store.lookup("launchers.other.model-id"), "")
 
     def test_scalar_link_prose_and_authoritative_port(self):
         store = Store()

@@ -147,6 +147,13 @@ verified GitHub commit for the user.
   Header dimensions confirmed 24,407,712 elements for stories15M-q4_0.
   Both live engines returned HTTP 200 and stopped after one interrupt.
 
+- fb1d490 added public metadata. The follow-up checks imported launchers
+  that share a source. Cache-only creates backend cache directories and
+  can fill the catalog without changing launcher records. A serving run
+  links only the selected imports. All 35 application tests and the API
+  smoke suite passed. A standalone copy of data/API also passed add and
+  get with a separate schema and an empty notes.db file.
+
 ## Checkpoint index
 
 - 00e9ef6 extracted the reusable table engine and added the application store.

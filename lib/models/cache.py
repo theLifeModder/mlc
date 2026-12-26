@@ -63,6 +63,10 @@ def local_path(source):
 def prepare(plans):
     directory = model_dir()
     directory.mkdir(parents=True, exist_ok=True)
+    # Backend-managed directories must already exist at the exec boundary.
+    for backend in {plan.model.backend for plan in plans}:
+        cache = directory / ("ollama" if backend == "ollama" else "llama")
+        cache.mkdir(exist_ok=True)
     sources = {}
     for plan in plans:
         model = plan.model

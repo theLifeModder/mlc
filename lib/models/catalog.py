@@ -114,19 +114,22 @@ def refresh_saved(store, action, row):
             refresh(store, Model("llama-server", path), online=True)
 
 
-def prepare_catalog(store, plans, sources):
+def prepare_catalog(store, plans, sources, *, cache_only):
+    """Cache-only may enrich model data but never edits saved launch settings."""
     models = {source_key(p.model): p.model for p in plans}
     with store.transaction(write=True):
-        for row in store.rows("launchers"):
-            if row["model-id"]:
+        for plan in plans:
+            # Only a named launcher imported before model links existed needs
+            # backfilling. Other launchers may refer to the very same weights.
+            if plan.model_id != "":
                 continue
-            try:
-                model = Model.parse(row["launch-cmd"])
-            except ValueError:
-                continue
-            if source_key(model) in models:
-                row["model-id"] = register(store, model, row["id"])
-                store.save("launchers", row, replace=True)
+            key = register(store, plan.model, plan.name)
+            if not cache_only:
+                row = store.get("launchers", plan.name)
+                current = Model.parse(row["launch-cmd"])
+                if not row["model-id"] and source_key(current) == source_key(plan.model):
+                    row["model-id"] = key
+                    store.save("launchers", row, replace=True)
         known = {row["source"] for row in store.rows("models") if row["source-url"]}
     for source, model in models.items():
         # Retry incomplete remote records after an offline registration.

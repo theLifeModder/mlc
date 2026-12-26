@@ -281,7 +281,9 @@ port should leave the model's description and requirements intact.
    source across ports and option sets. Its ID normally comes from the first
    launcher. Anonymous files get a generated ID. `launchers.ID.model-id`
    gives the actual ID. Use `launchers.ID.model-id.description` for its
-   description. Older launchers acquire links on their next preparation.
+   description. Preparing an imported launcher can fill its catalog entry.
+   Its next serving run saves the link. Cache-only leaves all existing
+   launcher, group and server settings untouched.
    [Metadata readers](lib/models/metadata/) inspect GGUF headers, shard
    sizes and local Ollama manifests without loading tensors or starting a
    daemon. Registration, preparation and successful Ollama preloads can

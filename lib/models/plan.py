@@ -21,6 +21,7 @@ class Launch:
     endpoints: dict
     port: Optional[int] = None
     chat_port: Optional[int] = None
+    model_id: Optional[str] = None  # None for anonymous files, empty for unlinked imports
 
     def describe(self):
         return asdict(self)
@@ -109,6 +110,7 @@ def build(store, name):
         row = store.get("launchers", key)
         model = replace(Model.parse(row["launch-cmd"]), port=int(row["port"]))
         plan = effective(store, key, model, parents + [row])
+        plan.model_id = row["model-id"]
         if key in items and items[key] != plan:
             raise ValueError(f"Conflicting overrides for launcher {key!r} in {name}")
         items[key] = plan

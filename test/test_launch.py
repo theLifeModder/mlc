@@ -67,6 +67,8 @@ class LauncherTests(unittest.TestCase):
 
         before = snapshot()
         output = self.cli("llm", "run", "-c", "both")
+        for folder in ("llama", "ollama"):
+            self.assertTrue((self.work / "models" / folder).is_dir())
         self.assertIn("Prepared local", output)
         self.assertIn("Prepared hf", output)
         self.assertNotIn("ready at", output)

@@ -10,10 +10,10 @@ from pathlib import Path
 
 if __package__:
     from .storage import Layout
-    from . import launchers
+    from .project.bin import launchers
 else:
     from storage import Layout
-    import launchers
+    from project.bin import launchers
 
 
 def rows(stream, layout):
@@ -69,14 +69,7 @@ class Database:
     def save_locked(self, table, obj, replace=False):
         """Caller holds the directory lock. Preserve headers and untouched rows."""
         layout = self.layouts[table]
-        if (isinstance(obj, dict) and layout.fields.get("port") == "port"
-                and "port" not in obj):
-            command = obj.get("launch-cmd", "")
-            if not isinstance(command, str):
-                raise ValueError("Expected text for launch-cmd")
-            port = launchers.command_port(command) or launchers.next_port(
-                command, {row["port"] for row in self.read(table)})
-            obj = dict(obj, port=port)
+        obj = launchers.with_port(self, table, obj)
         record = layout.encode(obj)
         path = self.open_table_path(table)
         lines = path.read_text(encoding="utf-8").split("\n")

@@ -1,4 +1,4 @@
-"""Database engine shared by the standalone API and MLC controller."""
+"""Database engine shared by the CLI and Python callers."""
 import fcntl
 import json
 import os

@@ -1,0 +1,19 @@
+{
+  "delimiter": " <:_:> ",
+  "tables": {
+    "authors.db": {"id": "text", "name": "text"},
+    "books.db": {
+      "id": "text",
+      "title": "text",
+      "author": "ref:authors.db",
+      "topics": "list",
+      "notes": "prose"
+    },
+    "shelves.db": {"id": "text", "items": "list:books.db"}
+  },
+  "aliases": {
+    "authors": "authors.db",
+    "books": "books.db",
+    "shelves": "shelves.db"
+  }
+}

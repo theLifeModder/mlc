@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Click interface to MLC's fixed-order text tables."""
+"""Command-line access to fixed-order text tables."""
 import json
 import sys
 from pathlib import Path
@@ -23,12 +23,12 @@ def output(value):
 
 @click.group()
 @click.option("--data-dir", type=click.Path(exists=True, file_okay=False, path_type=Path),
-              default=HERE.parent / "tables", envvar="MLC_DATA_DIR")
+              default=HERE.parent / "tables", envvar=["DBAPI_DATA_DIR", "MLC_DATA_DIR"])
 @click.option("--schema", type=click.Path(exists=True, dir_okay=False, path_type=Path),
-              default=HERE / "schema.json", envvar="MLC_SCHEMA")
+              default=HERE / "schema.json", envvar=["DBAPI_SCHEMA", "MLC_SCHEMA"])
 @click.pass_context
 def cli(ctx, data_dir, schema):
-    """Read and append MLC records. TABLE accepts a filename or object type."""
+    """Read and append records. TABLE accepts a filename or schema alias."""
     ctx.obj = Database(data_dir, schema)
 
 

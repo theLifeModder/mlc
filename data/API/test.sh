@@ -1,82 +1,64 @@
 #!/usr/bin/env bash
+# Smoke-test the public interface without any application's files or settings.
 set -euo pipefail
-cd "$(dirname "$0")"
-export MLC_DATA_DIR
-MLC_DATA_DIR=$(mktemp -d)
-trap 'rm -r -- "$MLC_DATA_DIR"' EXIT
-export MLC_SCHEMA="$PWD/schema.json"
-cp ../tables/*.db "$MLC_DATA_DIR/"
-cd "$MLC_DATA_DIR"
-api=$(dirname "$MLC_SCHEMA")/db.py
-# Start with just the shipped launcher header, even on an installed database.
-python3 - "$MLC_SCHEMA" <<'PY'
-import json
-import pathlib
-import sys
-schema = json.loads(pathlib.Path(sys.argv[1]).read_text())
-for name in schema["tables"]:
-    path = pathlib.Path(name)
-    assert path.is_file()
-    header = schema["headers"].get(name)
-    if header:
-        assert path.read_text().splitlines()[0] == header
-    path.write_text(header + "\n" if header else "")
-PY
+root=$(cd "$(dirname "$0")" && pwd)
+work=$(mktemp -d)
+trap 'rm -r -- "$work"' EXIT
+export DBAPI_SCHEMA="$root/example/schema.json"
+export DBAPI_DATA_DIR="$work/test tables"
+mkdir "$DBAPI_DATA_DIR"
+cp "$root"/example/tables/*.db "$DBAPI_DATA_DIR/"
+cd "$work"
 
-expect_error() {
-    if "$api" "$@" >out.log 2>error.log; then
-        echo "Unexpected success for $*" >&2
+dbapi() { python3 "$root/db.py" "$@"; }
+reject() {
+    if dbapi "$@" >out.log 2>error.log; then
+        printf 'Unexpected success for %s\n' "$*" >&2
         exit 1
     fi
     grep -q '^Error:' error.log
 }
 
-[[ -z $("$api" read launchers.db) ]]
-"$api" add llargs '{"option_arg":["--ctx-size 8192","--name \"two words\"","--url http://localhost:80"],"id":"cpu"}'
-[[ $(cat llargs.db) == 'cpu <:_:> :--ctx-size 8192::--name "two words"::--url http://localhost:80:' ]]
-[[ $("$api" get llargs cpu option_arg) == '["--ctx-size 8192", "--name \"two words\"", "--url http://localhost:80"]' ]]
-echo '{"id":"gpu","option_arg":["--gpu 1"]}' | "$api" add olargs
-"$api" add mcp-servers '{"id":"one","url":"https://one:8443/api"}'
-"$api" add mcps.db '{"id":"two","url":"https://two"}'
-"$api" add mcp-server-groups '{"id":"tools","mcp-id":["two","one"]}'
-"$api" add models '{"id":"weights","strengths":["math","coding"],"types":["chat"],"run-requirements":"8 GB RAM"}'
-"$api" add launchers '{"model-id":"weights","model-name":"Test Model","launch-cmd":"llama-server -m \"Test Model\"","info-cmd":"show model","id":"demo","llargs-id":["cpu"],"olargs-id":["gpu"],"mcp-id":["two","one"]}'
-[[ $(tail -n 1 launchers.db) == 'demo <:_:> llama-server -m "Test Model" <:_:> show model <:_:> Test Model <:_:> no-repo <:_:> no-owner <:_:> :gpu: <:_:> :cpu: <:_:> :two::one: <:_:> 8080 <:_:> weights' ]]
-[[ $("$api" get launchers demo port) == 8080 ]]
-[[ $("$api" get launchers demo model-id.run-requirements) == "8 GB RAM" ]]
-[[ $("$api" query objects.launchers.demo.models.weights.strengths) == '["math", "coding"]' ]]
-expect_error add launchers '{"id":"bad","port":65536}'
-[[ $("$api" read launchers) == "$("$api" get launchers demo)" ]]
-"$api" add launcher-groups '{"id":"team","launcher-id":["demo"]}'
-[[ $(cat launchergrps.db) == 'team <:_:> :demo: <:_:> :: <:_:> :: <:_:> :: <:_:> ::' ]]
-"$api" add servers '{"id":"local","launchergrp-id":["team"],"mcpgrp-id":["tools"],"modelfile":["/tmp/my file.gguf"]}'
-[[ $("$api" get launchers demo mcp-id) == '["two", "one"]' ]]
-[[ $("$api" get launchers demo mcp-id.url) == '["https://two", "https://one:8443/api"]' ]]
-[[ $("$api" query objects.servers.local.launcher-groups.team.launchers.demo.llargs.cpu.option_arg) == "$("$api" get llargs cpu option_arg)" ]]
-[[ $("$api" query objects.servers.local.mcp-server-groups.tools.mcp-servers.one.url) == 'https://one:8443/api' ]]
-[[ $("$api" query objects.launcher-groups.team.launchers) == "[$("$api" get launchers demo)]" ]]
-[[ $("$api" query objects.olrgs) == "[$("$api" get olargs gpu)]" ]]
-"$api" add launchers '{"id":"unrelated"}'
-expect_error query objects.launcher-groups.team.launchers.unrelated
-expect_error get servers local missing
-expect_error get llargs unknown
-expect_error read ../llargs.db
-expect_error add launchers '{"id":"demo"}'
-expect_error add llargs bad
-expect_error add llargs '{"id":"bad","option_arg":["a::b"]}'
-expect_error add llargs '{"id":"bad","option_arg":["a <:_:> b"]}'
-expect_error add llargs '{"id":"bad","option_arg":["a\nb"]}'
-expect_error add llargs '{"id":"bad","option_arg":"flag"}'
-expect_error add llargs '{"id":"bad","unknown":"flag"}'
-[[ $(wc -l < llargs.db) == 1 ]]
-[[ $(wc -l < launchers.db) == 3 ]]
-printf 'manual <:_:> :--first::--second two words:' > llargs.db
-"$api" add llargs '{"id":"empty"}'
-[[ $(wc -l < llargs.db) == 2 ]]
-[[ $("$api" get llargs manual option_arg) == '["--first", "--second two words"]' ]]
-[[ $("$api" get llargs empty option_arg) == '[]' ]]
-expect_error get launchers demo llargs-id.option_arg
-echo 'incorrect <:_:> missing colons' >> llargs.db
-expect_error read llargs
-grep -q 'llargs.db:3:' error.log
+[[ $(dbapi get books b1 author.name) == 'Sam Lee' ]]
+[[ $(dbapi query objects.shelves.s1.items.author.name) == '["Sam Lee"]' ]]
+[[ $(dbapi query objects.shelves.s1.books.b1.authors.a1.name) == 'Sam Lee' ]]
+dbapi add authors '{"name":"A. Kim","id":"a2"}'
+printf '%s\n' '{"id":"b2","author":"a2","title":"Dunes","topics":["sand","wind"],"notes":"A\nB <:_:> C"}' |
+    dbapi add books
+dbapi add shelves '{"id":"s2","items":["b2","b1"]}'
+[[ $(dbapi query objects.shelves.s2.items.author.name) == '["A. Kim", "Sam Lee"]' ]]
+[[ $(dbapi get books.db b2 notes) == $'A\nB <:_:> C' ]]
+[[ $(dbapi read authors | wc -l) -eq 2 ]]
+[[ $(wc -l < "$DBAPI_DATA_DIR/books.db") -eq 2 ]]
+grep -Fq 'b2 <:_:> Dunes <:_:> a2 <:_:> :sand::wind:' "$DBAPI_DATA_DIR/books.db"
+reject add authors '{"id":"a1"}'
+reject add authors '{"id":"a3","year":2026}'
+reject add books '{"id":"bad","topics":["first::second"]}'
+reject get authors absent
+reject query objects.books.b1.authors.a2.name
+reject read ../authors.db
+
+# Check the Python interface with a second, unrelated schema and delimiter.
+python3 - "$root" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+from database import Database
+
+schema = Path("notes.json")
+schema.write_text(json.dumps({"delimiter": " | ", "tables": {
+    "notes.txt": {"id": "text", "message": "text"}}, "aliases": {"notes": "notes.txt"}}))
+table = Path("notes.txt")
+table.touch()
+db = Database(Path.cwd(), schema)
+db.add(db.resolve("notes"), {"id": "n1", "message": "hello"})
+assert table.read_text() == "n1 | hello\n"
+with db.lock(True):
+    db.save_locked("notes.txt", {"id": "n1", "message": "updated"}, replace=True)
+with db.lock(False):
+    assert db.query("objects.notes.n1.message") == "updated"
+PY
+[[ $(dbapi --data-dir . --schema notes.json get notes n1 message) == updated ]]
 echo PASS

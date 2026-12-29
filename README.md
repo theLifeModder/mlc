@@ -234,6 +234,9 @@ model with different settings. A **server** names a composition of launchers,
 launcher groups and local files. One invocation can manage many small
 processes across both llama-server and Ollama.
 
+The database engine can serve other projects. Launcher-specific behavior
+belongs to MLC. Each consuming project owns its schema and helpers.
+
 A saved server is a set of references. At launch, MLC resolves membership
 and applies overrides for that run. Editing a group or server leaves each
 member's settings intact. The same relationships should be navigable from a
@@ -265,7 +268,12 @@ port should leave the model's description and requirements intact.
    storage access and returns results. Each command has its own handler in
    [src/cmds/](src/cmds/STRUCTURE.md).
 2. [src/storage.py](src/storage.py) uses the same Python engine as the
-   [Click database API](data/API/README.md). Each object type has a file
+   [Click database API](data/API/doc/README.md). MLC embeds dbapi with
+   its own [schema](data/API/schema.json) and keeps launcher migration and
+   automatic port assignment in [project/bin/launchers.py](data/API/project/bin/launchers.py).
+   The standalone [dbapi project](https://github.com/theLifeModder/dbapi)
+   ships empty directories for each consumer's programs and scripts.
+   Each object type has a file
    under `data/tables/`. A record occupies one line in a fixed field order.
    The field separator is ` <:_:> `. A list is one field formatted as
    `:first::second:` or `::` when empty. Both option tables contain an ID
@@ -344,9 +352,17 @@ See [the testing design](doc/TESTING.md) for the longer-term plans.
 
 ```bash
 bash data/API/test.sh
+bash data/API/project/scripts/test-launchers.sh
 python3 lib/infra/ts/compare.py framework database cli
 python3 -m unittest discover -s test -v
 ```
+
+The first suite checks dbapi with an independent library schema. The
+second checks this project's launcher schema and related tables. When
+calling the embedded CLI directly, pass both paths explicitly or set
+`MLC_DATA_DIR` and `MLC_SCHEMA`. The CLI also accepts `DBAPI_DATA_DIR`
+and `DBAPI_SCHEMA` and gives those priority over the legacy variables.
+MLC's own Python store continues to use only the `MLC_` settings.
 
 Tests use temporary storage. Integration tests need local loopback sockets
 and a pseudo-terminal. They do not require installed engines or downloads.

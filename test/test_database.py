@@ -16,6 +16,8 @@ class DatabaseTests(unittest.TestCase):
         self.addCleanup(work.cleanup)
         self.tables = Path(work.name)
         self.env = dict(os.environ, MLC_DATA_DIR=work.name, MLC_SCHEMA=str(API / "schema.json"))
+        for key in ("DBAPI_DATA_DIR", "DBAPI_SCHEMA"):
+            self.env.pop(key, None)
 
     def db(self, *args):
         return subprocess.check_output([sys.executable, API / "db.py", *args],

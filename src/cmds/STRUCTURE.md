@@ -19,6 +19,8 @@ parsing and orchestration. Bash owns the two backend CLI adapters.
 | `src/cmds/mcp/add.py`, `grp.py` | Register endpoints and group IDs. |
 | `src/storage.py` | Map application lookups and commands to the shared database engine. |
 | `data/API/` | Own schema, serialization, file locking, atomic writes, traversal and the standalone database CLI. |
+| `data/API/project/bin/` | Own MLC-specific launcher upgrades and missing-port assignment. |
+| `data/API/project/scripts/` | Keep application-specific database checks separate from the portable smoke suite. |
 | `lib/models/` | Encode launcher descriptors, resolve layered options, assign ports and cache weights. |
 | `lib/models/catalog.py` | Register source identities, share model records and merge metadata. |
 | `lib/models/metadata/` | Inspect model files and source data without loading the model. |

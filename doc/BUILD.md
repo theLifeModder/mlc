@@ -2,7 +2,7 @@
 
 ## Resume here
 
-Use the latest main branch on theLifeModder/mlc-cli. Read this file first,
+Use the latest main branch on theLifeModder/mlc. Read this file first,
 then doc/README.md for user workflows, doc/TABLES.md and data/API/schema.json
 for the fixed database format. Push each working increment to main, updating
 this checklist and verifying a fast-forward. Write descriptive commit
@@ -107,8 +107,8 @@ separate development tools. This task covers the main program only.
 
 ## Verification and delivery
 
-Run bash data/API/test.sh and python3 lib/infra/ts/compare.py framework
-database. Add CLI-level tests for creation, editing, traversal, precedence,
+Run bash data/API/test.sh, bash data/API/project/scripts/test-launchers.sh
+and python3 lib/infra/ts/compare.py framework database cli. Add CLI-level tests for creation, editing, traversal, precedence,
 both engine paths, cache-only, isolation and errors. Use temporary tables,
 small fake backend executables with loopback health endpoints, actual
 process cleanup checks, synthetic resource readings, MCP protocol tests
@@ -118,6 +118,28 @@ verified in temporary directories only. Explicitly state any unverified live int
 Add a root README with dependencies, examples, data and model directories,
 MCP usage and limits, startup, resource thresholds and teardown. Leave a
 verified GitHub commit for the user.
+
+## dbapi integration
+
+The embedded dbapi copy stays under `data/API/`. See its
+[guide](../data/API/doc/README.md) and [handoff](../data/API/doc/HANDOFF.md).
+The independent project lives at https://github.com/theLifeModder/dbapi.
+The repositories have separate histories. Keep MLC changes outside the
+API in their own commits and separate additions from deletions during
+file moves when preparing history exports.
+
+- MLC requires its original `data/API/schema.json` and `data/tables/`.
+  The independent checkout defaults to a fictional library example.
+- The application imports `data.API.database.Database`. The embedded
+  engine explicitly imports `project/bin/launchers.py` for legacy migration
+  and assignment of missing ports. Preserve these application-specific
+  hooks when bringing changes back from upstream. Never replace the
+  embedded directory wholesale with a generic distribution.
+- Put consumer programs in `project/bin/` and scripts in `project/scripts/`
+  under the API folder. Test both the generic and integration suites.
+- Use explicit CLI flags when mixing projects. New DBAPI_* variables take
+  precedence over legacy MLC_* values in the embedded CLI, while the MLC
+  Python store still uses MLC_DATA_DIR and MLC_SCHEMA.
 
 ## Current changes
 

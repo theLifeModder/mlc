@@ -25,6 +25,14 @@ jobs:
       OLLAMA_CONTEXT_LENGTH: "16384"
       MINUTES: ${{ inputs.run_minutes || '360' }}
     steps:
+      - name: Check website password configuration
+        env:
+          MLC_WEB_PASSWORD: ${{ secrets.MLC_WEB_PASSWORD }}
+        run: |
+          if [[ -z "$MLC_WEB_PASSWORD" ]]; then
+            echo "::error::Set the MLC_WEB_PASSWORD repository Actions secret before launching the website."
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -71,9 +79,12 @@ jobs:
           exit 1
 
       - name: Configure password protection
+        env:
+          MLC_WEB_PASSWORD: ${{ secrets.MLC_WEB_PASSWORD }}
         run: |
           umask 077
-          echo 'mlc:$6$2zlGYLQF0faS.uH8$3E6rKHC5Cg6AElJdfAHjSrmZRJXVIfURUFYr6rIi6IJgQISGNTpNOFC47PC5R3/YSRLB9IaREMeJjbLp.2ztj.' > "$RUNNER_TEMP/users"
+          printf 'mlc:' > "$RUNNER_TEMP/users"
+          printf '%s\n' "$MLC_WEB_PASSWORD" | openssl passwd -6 -stdin >> "$RUNNER_TEMP/users"
 
       - name: Website URL — open this step for the live address
         run: |
@@ -169,7 +180,7 @@ jobs:
             echo "## [Open the MLC test website]($url)"
             echo "$url"
             echo
-            echo "Sign in as **mlc** with your generated password. This address expires when the run ends."
+            echo "Sign in as **mlc** with the password configured in the MLC_WEB_PASSWORD repository secret. This address expires when the run ends."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "SERVICE_PIDS=$web $proxy $tunnel" >> "$GITHUB_ENV"
 
